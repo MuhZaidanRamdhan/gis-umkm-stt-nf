@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GIS UMKM Sekitar Kampus</title>
+
+    <!-- Leaflet CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+      }
+
+      /* * {
+        border: 1px solid red;
+      } */
+
+      .container {
+        display: flex;
+        height: 100vh;
+      }
+
+      #sidebar {
+        width: 350px;
+        padding: 20px;
+        border-right: 1px solid #ddd;
+        overflow-y: auto;
+      }
+
+      #map {
+        flex: 1;
+        height: 100%;
+      }
+
+      #listUMKM {
+        overflow-y: auto; /* SCROLL DI SINI */
+        max-height: 300px; /* BATAS 3–4 ITEM */
+      }
+
+      .inputan {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        gap: 10px;
+      }
+
+      input,
+      select,
+      button {
+        width: auto;
+        padding: 6px;
+        margin-bottom: 8px;
+      }
+
+      .filterKategori {
+        width: 100%;
+      }
+
+      .umkm-item {
+        border-bottom: 1px solid #ddd;
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+      }
+
+      /* ===== TABLET ===== */
+      @media (max-width: 1024px) {
+        #sidebar {
+          width: 280px;
+        }
+      }
+
+      /* ===== MOBILE ===== */
+      @media (max-width: 768px) {
+        h3 {
+          text-align: center;
+        }
+        .container {
+          display: flex;
+          flex-direction: column;
+          height: 100vh; /* PENTING */
+        }
+
+        #sidebar {
+          width: auto;
+          max-height: 40vh; /* BATAS SIDEBAR */
+          overflow-y: auto; /* SCROLL DI SINI */
+          padding: 15px 20px;
+          border-right: none;
+          border-bottom: 1px solid #ddd;
+        }
+
+        #map {
+          width: 100%;
+          flex: 1; /* AMBIL SISA TINGGI */
+          min-height: 60vh; /* MAP PASTI KELIHATAN */
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div id="sidebar">
+        <h3>Tambah UMKM</h3>
+
+        <div class="inputan">
+          <input type="text" id="nama" placeholder="Nama UMKM" />
+          <select id="kategori">
+            <option value="">Pilih Kategori</option>
+            <option value="Kuliner">Kuliner</option>
+            <option value="Jasa">Jasa</option>
+            <option value="Toko">Toko</option>
+          </select>
+          <input type="text" id="alamat" placeholder="Alamat" />
+          <input
+            type="number"
+            id="lat"
+            placeholder="Klik peta untuk isi latitude"
+            readonly
+          />
+          <input
+            type="number"
+            id="lng"
+            placeholder="Klik peta untuk isi longitude"
+            readonly
+          />
+
+          <button onclick="tambahUMKM()">Tambah UMKM</button>
+        </div>
+
+        <hr />
+
+        <h3>Filter Kategori</h3>
+        <select
+          id="filterKategori"
+          class="filterKategori"
+          onchange="renderUMKM()"
+        >
+          <option value="">Semua</option>
+          <option value="Kuliner">Kuliner</option>
+          <option value="Jasa">Jasa</option>
+          <option value="Toko">Toko</option>
+        </select>
+
+        <h3>Daftar UMKM</h3>
+        <div id="listUMKM"></div>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+      // Koordinat kampus STT-NF (perkiraan)
+      const kampus = [-6.3628, 106.8324];
+
+      const map = L.map("map").setView(kampus, 16);
+
+      let tempMarker = null;
+
+      map.on("click", function (e) {
+        const { lat, lng } = e.latlng;
+
+        // isi input otomatis
+        document.getElementById("lat").value = lat.toFixed(6);
+        document.getElementById("lng").value = lng.toFixed(6);
+
+        // marker sementara
+        if (tempMarker) {
+          map.removeLayer(tempMarker);
+        }
+
+        tempMarker = L.marker([lat, lng])
+          .addTo(map)
+          .bindPopup("Lokasi UMKM")
+          .openPopup();
+      });
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(map);
+
+      let markers = [];
+      let umkms = [
+        {
+          nama: "Warung Makan Bu Siti",
+          kategori: "Kuliner",
+          alamat: "Jl. Lenteng Agung",
+          lat: -6.3529,
+          lng: 106.8327,
+        },
+        {
+          nama: "Laundry Express",
+          kategori: "Jasa",
+          alamat: "Dekat Kampus STT-NF",
+          lat: -6.3531,
+          lng: 106.8323,
+        },
+        {
+          nama: "Ayam Geprek Bang Joko",
+          kategori: "Kuliner",
+          alamat: "Jl. Lenteng Agung Raya",
+          lat: -6.3526,
+          lng: 106.8329,
+        },
+        {
+          nama: "Nasi Goreng Mas Bro",
+          kategori: "Kuliner",
+          alamat: "Gang Samping Kampus",
+          lat: -6.3533,
+          lng: 106.83285,
+        },
+        {
+          nama: "Fotokopi & ATK Maju Jaya",
+          kategori: "Jasa",
+          alamat: "Depan Kampus STT-NF",
+          lat: -6.35275,
+          lng: 106.83255,
+        },
+        {
+          nama: "Toko Sembako Berkah",
+          kategori: "Toko",
+          alamat: "Jl. Lenteng Agung",
+          lat: -6.35345,
+          lng: 106.8322,
+        },
+        {
+          nama: "Laundry Kiloan Bersih",
+          kategori: "Jasa",
+          alamat: "Belakang Kampus",
+          lat: -6.3536,
+          lng: 106.83245,
+        },
+        {
+          nama: "Bakso Pak Kumis",
+          kategori: "Kuliner",
+          alamat: "Jl. Raya Lenteng Agung",
+          lat: -6.3524,
+          lng: 106.833,
+        },
+        {
+          nama: "Mie Ayam Mantap",
+          kategori: "Kuliner",
+          alamat: "Samping Indomaret",
+          lat: -6.35265,
+          lng: 106.83315,
+        },
+        {
+          nama: "Toko Pulsa Digital",
+          kategori: "Toko",
+          alamat: "Dekat Gerbang Kampus",
+          lat: -6.353,
+          lng: 106.8329,
+        },
+        {
+          nama: "Barbershop Ganteng",
+          kategori: "Jasa",
+          alamat: "Jl. Lenteng Agung",
+          lat: -6.3525,
+          lng: 106.8323,
+        },
+        {
+          nama: "Kopi Sudut Kampus",
+          kategori: "Kuliner",
+          alamat: "Pojok Kampus STT-NF",
+          lat: -6.35282,
+          lng: 106.8326,
+        },
+        {
+          nama: "Toko Kue Manis",
+          kategori: "Toko",
+          alamat: "Jl. Raya Lenteng Agung",
+          lat: -6.3523,
+          lng: 106.83275,
+        },
+        {
+          nama: "Sate Ayam Pak Udin",
+          kategori: "Kuliner",
+          alamat: "Samping Kos Mahasiswa",
+          lat: -6.3537,
+          lng: 106.83295,
+        },
+        {
+          nama: "Jasa Servis Laptop",
+          kategori: "Jasa",
+          alamat: "Dekat Warnet",
+          lat: -6.35385,
+          lng: 106.8325,
+        },
+        {
+          nama: "Warung Kopi Hitam",
+          kategori: "Kuliner",
+          alamat: "Jl. Lenteng Agung",
+          lat: -6.3522,
+          lng: 106.8324,
+        },
+        {
+          nama: "Toko Aksesoris HP",
+          kategori: "Toko",
+          alamat: "Samping Fotokopi",
+          lat: -6.35265,
+          lng: 106.83215,
+        },
+        {
+          nama: "Es Teh Nusantara",
+          kategori: "Kuliner",
+          alamat: "Depan Kampus",
+          lat: -6.3529,
+          lng: 106.83305,
+        },
+        {
+          nama: "Jahit Express",
+          kategori: "Jasa",
+          alamat: "Jl. Lenteng Agung",
+          lat: -6.3535,
+          lng: 106.8328,
+        },
+        {
+          nama: "Toko Roti Bahagia",
+          kategori: "Toko",
+          alamat: "Dekat Halte",
+          lat: -6.3521,
+          lng: 106.83255,
+        },
+      ];
+
+      function renderUMKM() {
+        // hapus marker lama
+        markers.forEach((m) => map.removeLayer(m));
+        markers = [];
+
+        const list = document.getElementById("listUMKM");
+        list.innerHTML = "";
+
+        const filter = document.getElementById("filterKategori").value;
+
+        umkms
+          .filter((u) => !filter || u.kategori === filter)
+          .forEach((u) => {
+            // marker
+            const marker = L.marker([u.lat, u.lng])
+              .addTo(map)
+              .bindPopup(
+                `<b>${u.nama}</b><br>
+                         ${u.kategori}<br>
+                         ${u.alamat}`
+              );
+
+            markers.push(marker);
+
+            // list
+            list.innerHTML += `
+                    <div class="umkm-item">
+                        <b>${u.nama}</b><br>
+                        ${u.kategori}<br>
+                        <small>${u.alamat}</small>
+                    </div>
+                `;
+          });
+      }
+
+      function tambahUMKM() {
+        const nama = document.getElementById("nama").value;
+        const kategori = document.getElementById("kategori").value;
+        const alamat = document.getElementById("alamat").value;
+        const lat = document.getElementById("lat").value;
+        const lng = document.getElementById("lng").value;
+
+        if (!nama || !kategori || !alamat || !lat || !lng) {
+          alert("Lengkapi semua data!");
+          return;
+        }
+
+        umkms.push({
+          nama,
+          kategori,
+          alamat,
+          lat: parseFloat(lat),
+          lng: parseFloat(lng),
+        });
+
+        // reset form
+        document.getElementById("nama").value = "";
+        document.getElementById("kategori").value = "";
+        document.getElementById("alamat").value = "";
+        document.getElementById("lat").value = "";
+        document.getElementById("lng").value = "";
+
+        renderUMKM();
+      }
+
+      renderUMKM();
+    </script>
+  </body>
+</html>
